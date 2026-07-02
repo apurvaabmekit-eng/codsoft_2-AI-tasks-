@@ -1,0 +1,201 @@
+import sys
+import math
+import random
+import time
+
+
+class TicTacToeAI:
+    """Manages board state validation and houses the decision-making Minimax engine."""
+
+    def __init__(self):
+        # Flattened 3x3 matrix board array layout (0-8 empty spaces mapped as None)
+        self.board = [None] * 9
+        self.human = "X"
+        self.ai = "O"
+
+    def display_board(self):
+        """Renders the current visual state matrix cleanly into the console viewport."""
+        print("\n")
+        for i in range(3):
+            row_chars = []
+            for j in range(3):
+                cell_idx = i * 3 + j
+                if self.board[cell_idx] is None:
+                    # Render open spot index position (1-9) to guide user clicks
+                    row_chars.append(str(cell_idx + 1))
+                else:
+                    row_chars.append(self.board[cell_idx])
+            
+            print(f"  {row_chars[0]} | {row_chars[1]} | {row_chars[2]} ")
+            if i < 2:
+                print(" ---+---+---")
+        print("\n")
+
+    def get_vacant_indices(self, current_board_state):
+        """Gathers a simple index listing of all remaining empty cells on a board configuration."""
+        return [idx for idx, token in enumerate(current_board_state) if token is None]
+
+    def evaluate_victory_states(self, b, player_token):
+        """Checks if a specified player token spans any of the 8 vector win combinations."""
+        win_matrix = [, [3, 4, 5], [6, 7, 8],  # Horizontal Rows, [1, 4, 7], [2, 5, 8],  # Vertical Columns, [2, 4, 6]              # Cross Diagonals
+        ]
+        for c1, c2, c3 in win_matrix:
+            if b[c1] == b[c2] == b[c3] == player_token:
+                return True
+        return False
+
+    def check_terminal_state(self, b):
+        """Evaluates whether a current board layout satisfies win, loss, or tie rules."""
+        if self.evaluate_victory_states(b, self.ai):
+            return "AI_WIN"
+        if self.evaluate_victory_states(b, self.human):
+            return "HUMAN_WIN"
+        if len(self.get_vacant_indices(b)) == 0:
+            return "DRAW"
+        return None
+
+    def minimax_engine(self, simulated_board, depth, is_maximizing_player):
+        """
+        Calculates optimal utility scores recursively using Minimax logic.
+        AI is maximizing (+10 score weighting), Human is minimizing (-10 score weighting).
+        """
+        # 1. Check for basic terminal breakpoint scoring triggers
+        terminal_status = self.check_terminal_state(simulated_board)
+        if terminal_status == "AI_WIN":
+            return 10 - depth  # Prioritize faster wins over longer sequences
+        if terminal_status == "HUMAN_WIN":
+            return depth - 10  # Penalize paths allowing quick human counter-attacks
+        if terminal_status == "DRAW":
+            return 0
+
+        vacant_slots = self.get_vacant_indices(simulated_board)
+
+        # 2. Maximizing Branch Logic: AI Strategy Simulation Loop
+        if is_maximizing_player:
+            max_score_ceiling = -math.inf
+            for move in vacant_slots:
+                # Mock write operation token to explore future data branches
+                simulated_board[move] = self.ai
+                branch_score = self.minimax_engine(simulated_board, depth + 1, False)
+                simulated_board[move] = None  # Revert data layer footprint parameters
+                
+                max_score_ceiling = max(max_score_ceiling, branch_score)
+            return max_score_ceiling
+
+        # 3. Minimizing Branch Logic: Human Counter-Move Simulation Loop
+        else:
+            min_score_floor = math.inf
+            for move in vacant_slots:
+                simulated_board[move] = self.human
+                branch_score = self.minimax_engine(simulated_board, depth + 1, True)
+                simulated_board[move] = None
+                
+                min_score_floor = min(min_score_floor, branch_score)
+            return min_score_floor
+
+    def calculate_best_ai_move(self):
+        """Drives the primary optimization tracking loop to find the ultimate choice."""
+        best_utility = -math.inf
+        target_optimal_move = None
+        available_moves = self.get_vacant_indices(self.board)
+
+        # If the board is completely empty, choose a random corner to speed up execution
+        if len(available_moves) == 9:
+            return random.choice([0, 2, 6, 8])
+
+        for move in available_moves:
+            self.board[move] = self.ai
+            move_utility_score = self.minimax_engine(self.board, 0, False)
+            self.board[move] = None
+
+            if move_utility_score > best_utility:
+                best_utility = move_utility_score
+                target_optimal_move = move
+
+        return target_optimal_move
+
+    def clear_board_registers(self):
+        """Flushes structural cells to empty values for a new match round."""
+        self.board = [None] * 9
+
+
+def launch_game_workspace():
+    """Manages interface updates, processes human input strings, and matches rules."""
+    game = TicTacToeAI()
+
+    print("=" * 55)
+    print("      🤖 UNBEATABLE TIC-TAC-TOE AI ENFORCER 🤖      ")
+    print("=" * 55)
+    print("Rules: Type a grid number (1-9) to execute your move.")
+    print("       The AI uses Minimax math—it cannot be beaten.")
+    print("       Type 'Q' anytime inside choice input lines to exit.")
+    print("=" * 55)
+
+    while True:
+        game.clear_board_registers()
+        # Randomly choose who goes first to vary the match setup
+        active_turn = random.choice(["HUMAN", "AI"])
+        print(f"\n🎲 Coin Toss Completed! **{active_turn}** moves first this round.")
+        is_round_active = True
+
+        while is_round_active:
+            game.display_board()
+            round_status = game.check_terminal_state(game.board)
+
+            # Evaluate state rules breakpoints checkpoints
+            if round_status:
+                if round_status == "AI_WIN":
+                    print("🤖 SYSTEM MESSAGE: AI Agent won. Minimax optimization verified.")
+                elif round_status == "HUMAN_WIN":
+                    print("🎉 SYSTEM MESSAGE: Incredible! You broke the unbeatable algorithm math matrix!")
+                else:
+                    print("🤝 SYSTEM MESSAGE: Stalemate! The match safely concluded in a draw.")
+                is_round_active = False
+                break
+
+            # --- BRANCH 1: HUMAN INTERACTION COMPONENT ---
+            if active_turn == "HUMAN":
+                while True:
+                    user_raw = input("Choose an available slot index (1-9): ").strip().upper()
+                    if user_raw == "Q":
+                        print("\nShutting down game engine matrix files. Goodbye!")
+                        sys.exit(0)
+
+                    try:
+                        slot_selection = int(user_raw) - 1
+                        if slot_selection < 0 or slot_selection > 8:
+                            print("⚠️ Out of Bounds: Choose an index number precisely from 1 to 9.")
+                            continue
+                        if game.board[slot_selection] is not None:
+                            print("❌ Tile Occupied: That matrix coordinate is already taken. Try again.")
+                            continue
+                        break
+                    except ValueError:
+                        print("❌ Typo Detected: Enter a valid single whole number integer or 'Q'.")
+
+                game.board[slot_selection] = game.human
+                active_turn = "AI"
+
+            # --- BRANCH 2: AI RECURSIVE ENGINE STRATEGY ---
+            else:
+                print("🤖 AI agent is calculating optimal utility vector weights...", end="\r")
+                time.sleep(random.uniform(0.3, 0.6))  # Tiny visual delay for human pacing comfort
+                ai_optimal_index = game.calculate_best_ai_move()
+                
+                if ai_optimal_index is not None:
+                    game.board[ai_optimal_index] = game.ai
+                active_turn = "HUMAN"
+
+        # Replay evaluation prompt loop
+        replay = input("\nWould you like to challenge the AI again? (y/n): ").strip().lower()
+        if replay != "y" and replay != "yes":
+            print("\nFinal session history synced cleanly. Thanks for playing!")
+            break
+
+
+if __name__ == "__main__":
+    try:
+        launch_game_workspace()
+    except KeyboardInterrupt:
+        print("\n\nTerminal operational lifecycle broken via system keyboard combination keys.")
+        sys.exit(0)
